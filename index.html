@@ -534,15 +534,9 @@ window.addEventListener('keydown', (e) => {
                 const modelResp = await fetch("./mediapipe/hand_landmarker.task", { method: "GET" });
                 window.__handDiag = { step: 'fetched-model', ok: false, status: modelResp.status };
                 const opts = (delegate) => ({ baseOptions: { modelAssetPath: "./mediapipe/hand_landmarker.task", delegate: delegate }, runningMode: "VIDEO", numHands: 1 });
-                const withTimeout = (pr, ms, tag) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(tag + ' timeout ' + ms + 'ms')), ms))]);
-                try {
-                  handLandmarker = await withTimeout(HandLandmarker.createFromOptions(v, opts("GPU")), 12000, 'GPU');
-                  window.__handDiag = { step: 'ready', ok: true, delegate: 'GPU' };
-                } catch (errGPU) {
-                  console.warn('GPU delegate failed, retry CPU', errGPU);
-                  handLandmarker = await withTimeout(HandLandmarker.createFromOptions(v, opts("CPU")), 20000, 'CPU');
-                  window.__handDiag = { step: 'ready', ok: true, delegate: 'CPU' };
-                }
+                // 直接用 CPU delegate：GPU 尝试在部分环境会卡死并占用 wasm 资源
+                handLandmarker = await HandLandmarker.createFromOptions(v, opts("CPU"));
+                window.__handDiag = { step: 'ready', ok: !!handLandmarker, delegate: 'CPU' };
                 predictWebcam();
             } catch (e) { console.warn('hand model failed', e); window.__handDiag = { step: 'error', ok: false, error: String(e && e.message || e) }; }
         }
