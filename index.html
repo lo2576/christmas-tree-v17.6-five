@@ -528,17 +528,12 @@ window.addEventListener('keydown', (e) => {
         async function initMediaPipe() {
             await startCamera();
             try {
-                window.__handDiag = { step: 'loading-wasm', ok: false };
                 const v = await FilesetResolver.forVisionTasks("./mediapipe/wasm");
-                window.__handDiag.step = 'loading-model';
-                const modelResp = await fetch("./mediapipe/hand_landmarker.task", { method: "GET" });
-                window.__handDiag = { step: 'fetched-model', ok: false, status: modelResp.status };
                 const opts = (delegate) => ({ baseOptions: { modelAssetPath: "./mediapipe/hand_landmarker.task", delegate: delegate }, runningMode: "VIDEO", numHands: 1 });
                 // 直接用 CPU delegate：GPU 尝试在部分环境会卡死并占用 wasm 资源
                 handLandmarker = await HandLandmarker.createFromOptions(v, opts("CPU"));
-                window.__handDiag = { step: 'ready', ok: !!handLandmarker, delegate: 'CPU' };
                 predictWebcam();
-            } catch (e) { console.warn('hand model failed', e); window.__handDiag = { step: 'error', ok: false, error: String(e && e.message || e) }; }
+            } catch (e) { console.warn('hand model failed', e); }
         }
 
         (function bindCamRetry() {
@@ -550,7 +545,7 @@ window.addEventListener('keydown', (e) => {
             if (camStream) camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
         });
         function renderWebcamPreview(){const c=document.getElementById('webcam-canvas'),x=c.getContext('2d',{willReadFrequently:true});function d(){if(videoElement.readyState>=2)x.drawImage(videoElement,0,0,c.width,c.height);requestAnimationFrame(d)}d()}
-        let lvt=-1,lastDetect=0;async function predictWebcam(){if(videoElement&&handLandmarker&&videoElement.readyState>=2&&videoElement.currentTime!==lvt){const now=performance.now();if(now-lastDetect>=(IS_MOBILE?70:33)){lastDetect=now;lvt=videoElement.currentTime;try{const r=handLandmarker.detectForVideo(videoElement,now);window.__handDiag={...(window.__handDiag||{}),step:'detecting',ok:true,landmarks:r.landmarks?r.landmarks.length:0};processGestures(r);refreshHint();document.getElementById('cam-status').classList.toggle('active',r.landmarks.length>0);}catch(e){console.warn(e);}}}requestAnimationFrame(predictWebcam);}
+        let lvt=-1,lastDetect=0;async function predictWebcam(){if(videoElement&&handLandmarker&&videoElement.readyState>=2&&videoElement.currentTime!==lvt){const now=performance.now();if(now-lastDetect>=(IS_MOBILE?70:33)){lastDetect=now;lvt=videoElement.currentTime;try{const r=handLandmarker.detectForVideo(videoElement,now);processGestures(r);refreshHint();document.getElementById('cam-status').classList.toggle('active',r.landmarks.length>0);}catch(e){console.warn(e);}}}requestAnimationFrame(predictWebcam);}
         function processGestures(r){if(r.landmarks&&r.landmarks.length>0){STATE.hand.detected=true;const lm=r.landmarks[0];STATE.hand.x=(lm[9].x-0.5)*2;STATE.hand.y=(lm[9].y-0.5)*2;const thumb=lm[4],index=lm[8],wrist=lm[0],middle=lm[12];const pd=Math.hypot(thumb.x-index.x,thumb.y-index.y);const od=Math.hypot(middle.x-wrist.x,middle.y-wrist.y);if(STATE.mode==='FOCUS'){if(pd>0.1)setMode('SCATTER');return;}if(pd<0.05&&STATE.mode!=='FOCUS')triggerPhotoGrab();else if(od>0.4)setMode('SCATTER');else if(od<0.2)setMode('TREE');}else STATE.hand.detected=false;}
 
         window.setupEvents=()=>{
