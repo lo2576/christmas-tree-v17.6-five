@@ -531,6 +531,8 @@ window.addEventListener('keydown', (e) => {
                 window.__handDiag = { step: 'loading-wasm', ok: false };
                 const v = await FilesetResolver.forVisionTasks("./mediapipe/wasm");
                 window.__handDiag.step = 'loading-model';
+                const modelResp = await fetch("./mediapipe/hand_landmarker.task", { method: "GET" });
+                window.__handDiag = { step: 'fetched-model', ok: false, status: modelResp.status };
                 const opts = (delegate) => ({ baseOptions: { modelAssetPath: "./mediapipe/hand_landmarker.task", delegate: delegate }, runningMode: "VIDEO", numHands: 1 });
                 try { handLandmarker = await HandLandmarker.createFromOptions(v, opts("GPU")); }
                 catch (errGPU) { console.warn('GPU delegate failed, retry CPU', errGPU); handLandmarker = await HandLandmarker.createFromOptions(v, opts("CPU")); }
